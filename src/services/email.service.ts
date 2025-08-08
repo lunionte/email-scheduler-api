@@ -1,29 +1,38 @@
-import nodemailer from "nodemailer";
+import Mailjet from "node-mailjet";
 
 export class EmailService {
-    private transporter;
+    private mailjetClient;
 
     constructor() {
-        this.transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: {
-                user: process.env.EMAIL_USER,
-                pass: process.env.EMAIL_PASSWORD,
-            },
-        });
+        this.mailjetClient = Mailjet.apiConnect(
+            process.env.MJ_API_KEY || "",
+            process.env.MJ_API_SECRET || ""
+        );
     }
     async sendEmail(to: string, subject: string, text: string) {
-        const mailOptions = {
-            from: process.env.EMAIL_USER,
-            to,
-            subject,
-            text,
-        };
+        const request = this.mailjetClient
+            .post("send", { version: "v3.1" })
+            .request({
+                Messages: [
+                    {
+                        From: {
+                            Email: process.env.EMAIL_USER,
+                        },
+                        To: [
+                            {
+                                Email: to,
+                            },
+                        ],
+                        Subject: subject,
+                        TextPart: text,
+                    },
+                ],
+            });
+        const response = await request;
 
-        const info = await this.transporter.sendMail(mailOptions);
-        if (!info) {
-            throw new Error("Erro ao enviar email");
+        if (!response || !response.body) {
+            throw new Error("Erro ao enviar o email");
         }
-        return info;
+        return response;
     }
 }
